@@ -1032,12 +1032,17 @@ echo ">>> xrdp lauscht auf Port 3389."
 echo ">>> GUI-Smoke-Test unter Xvfb (12 s Startzeit) ..."
 SMOKE_DIR="/tmp/flectar-smoke"
 rm -rf "$SMOKE_DIR"
-mkdir -p "$SMOKE_DIR"
-chown "$RDP_USER:$RDP_GROUP" "$SMOKE_DIR"
+mkdir -p "$SMOKE_DIR/home"
+chown -R "$RDP_USER:$RDP_GROUP" "$SMOKE_DIR"
 chmod 700 "$SMOKE_DIR"
 SMOKE_LOG="$SMOKE_DIR/app.log"
+SMOKE_HOME="$SMOKE_DIR/home"
 SMOKE_RC=0
-if timeout 45 runuser -u "$RDP_USER" -- env HOME="$HOME_DIR" XDG_RUNTIME_DIR="$SMOKE_DIR" \
+# Eigenes HOME fuer den Smoke-Test: Flectar Mail sperrt instance.lock im
+# Profil-Datenverzeichnis; eine laufende RDP-Sitzung wuerde sonst kollidieren.
+if timeout 45 runuser -u "$RDP_USER" -- env HOME="$SMOKE_HOME" XDG_RUNTIME_DIR="$SMOKE_DIR" \
+  XDG_DATA_HOME="$SMOKE_HOME/.local/share" XDG_CONFIG_HOME="$SMOKE_HOME/.config" \
+  XDG_CACHE_HOME="$SMOKE_HOME/.cache" \
   xvfb-run -a -s "-screen 0 1280x800x24" \
   dbus-run-session -- timeout 12 flectar-mail >"$SMOKE_LOG" 2>&1; then
   SMOKE_RC=0

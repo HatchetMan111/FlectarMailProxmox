@@ -604,6 +604,7 @@ assert_fcontains "$STATE/pushed/setup-inner.sh" "port=-1"
 assert_fcontains "$STATE/pushed/setup-inner.sh" 'sec == "[Xorg]"'
 assert_fcontains "$STATE/pushed/setup-inner.sh" 'chown "$RDP_USER:$RDP_GROUP" "$HOME_DIR/.config"'
 assert_fcontains "$STATE/pushed/setup-inner.sh" "if timeout 45 runuser"
+assert_fcontains "$STATE/pushed/setup-inner.sh" 'HOME="$SMOKE_HOME"'
 assert_fcontains "$STATE/pushed/setup-inner.sh" "/etc/flectar-mail.conf"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "timedatectl set-timezone"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "locale-gen"
