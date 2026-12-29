@@ -600,6 +600,10 @@ assert_fcontains "$STATE/pushed/setup-inner.sh" "autostart/flectar-mail.desktop"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "firefox-esr.desktop"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "systemctl restart xrdp"
 assert_fcontains "$STATE/pushed/setup-inner.sh" ":3389"
+assert_fcontains "$STATE/pushed/setup-inner.sh" "port=-1"
+assert_fcontains "$STATE/pushed/setup-inner.sh" 'sec == "[Xorg]"'
+assert_fcontains "$STATE/pushed/setup-inner.sh" 'chown "$RDP_USER:$RDP_GROUP" "$HOME_DIR/.config"'
+assert_fcontains "$STATE/pushed/setup-inner.sh" "if timeout 45 runuser"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "/etc/flectar-mail.conf"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "timedatectl set-timezone"
 assert_fcontains "$STATE/pushed/setup-inner.sh" "locale-gen"

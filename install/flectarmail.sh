@@ -888,7 +888,11 @@ fi
 RDP_GROUP=$(id -gn "$RDP_USER")
 HOME_DIR=$(getent passwd "$RDP_USER" | cut -d: -f6)
 [[ -n "$HOME_DIR" && -d "$HOME_DIR" ]] || die "Home-Verzeichnis von ${RDP_USER} fehlt."
+# WICHTIG: install -d legt Elternverzeichnisse als root an (hier .config) –
+# xfconfd/xfce4-session brauchen .config aber im Besitz des Desktop-Users.
+install -d -m 755 -o "$RDP_USER" -g "$RDP_GROUP" "$HOME_DIR/.config"
 install -d -m 755 -o "$RDP_USER" -g "$RDP_GROUP" "$HOME_DIR/.config/autostart"
+chown "$RDP_USER:$RDP_GROUP" "$HOME_DIR/.config" "$HOME_DIR/.config/autostart"
 
 echo ">>> XFCE-Session, Autostart und Standardbrowser konfigurieren ..."
 cat > "${HOME_DIR}/.xsession" <<'XSESSION'
@@ -987,9 +991,18 @@ echo "    Flectar Mail ${INSTALLED_VER} installiert."
 
 echo ">>> xrdp konfigurieren und starten ..."
 if [[ -f /etc/xrdp/xrdp.ini ]]; then
-  if grep -qE '^port=' /etc/xrdp/xrdp.ini; then
-    sed -i 's/^port=.*/port=3389/' /etc/xrdp/xrdp.ini
-  fi
+  # Nur den Listener-Port ([Globals]) auf 3389 setzen. Die Session-Typen
+  # [Xorg]/[Xvnc] MUESSEN port=-1 behalten – sonst versucht libxup eine
+  # Verbindung auf 3389 statt auf das von sesman vergebene Display.
+  awk '
+    /^\[/ { sec = $0 }
+    sec == "[Globals]" && /^port=/ { print "port=3389"; next }
+    sec == "[Xorg]" && /^port=/ { print "port=-1"; next }
+    sec == "[Xvnc]" && /^port=/ { print "port=-1"; next }
+    { print }
+  ' /etc/xrdp/xrdp.ini > /etc/xrdp/xrdp.ini.tmp
+  mv /etc/xrdp/xrdp.ini.tmp /etc/xrdp/xrdp.ini
+  chmod 644 /etc/xrdp/xrdp.ini
 fi
 systemctl daemon-reload
 systemctl enable xrdp >/dev/null 2>&1 || true
@@ -1024,12 +1037,13 @@ chown "$RDP_USER:$RDP_GROUP" "$SMOKE_DIR"
 chmod 700 "$SMOKE_DIR"
 SMOKE_LOG="$SMOKE_DIR/app.log"
 SMOKE_RC=0
-set +e
-timeout 45 runuser -u "$RDP_USER" -- env HOME="$HOME_DIR" XDG_RUNTIME_DIR="$SMOKE_DIR" \
+if timeout 45 runuser -u "$RDP_USER" -- env HOME="$HOME_DIR" XDG_RUNTIME_DIR="$SMOKE_DIR" \
   xvfb-run -a -s "-screen 0 1280x800x24" \
-  dbus-run-session -- timeout 12 flectar-mail >"$SMOKE_LOG" 2>&1
-SMOKE_RC=$?
-set -e
+  dbus-run-session -- timeout 12 flectar-mail >"$SMOKE_LOG" 2>&1; then
+  SMOKE_RC=0
+else
+  SMOKE_RC=$?
+fi
 chmod 644 "$SMOKE_LOG" 2>/dev/null || true
 if [[ "$SMOKE_RC" -eq 124 || "$SMOKE_RC" -eq 137 ]]; then
   echo ">>> GUI-Smoke-Test OK (Flectar Mail lief 12 s unter Xvfb)."
@@ -1070,8 +1084,12 @@ get_installed_version() {
 }
 
 port_open_from_host() {
-  local ip="$1" port="$2"
-  timeout 5 bash -c "exec 3<>/dev/tcp/${ip}/${port}" 2>/dev/null
+  local ip="$1" port="$2" i
+  for i in 1 2 3 4 5; do
+    if timeout 5 bash -c "exec 3<>/dev/tcp/${ip}/${port}" 2>/dev/null; then return 0; fi
+    sleep 1
+  done
+  return 1
 }
 
 # ── Verifikation ───────────────────────────────────────────────────────────
